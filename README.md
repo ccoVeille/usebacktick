@@ -77,6 +77,17 @@ It does not suggest conversions when:
     message = `A bar`
     ```
 
+- the original literal uses an explicit octal representation:
+
+    Example:
+
+    ```go
+    message = "\302\240" // this is a no-break space
+    ```
+
+    Here, we assume the user wanted to use this representation.
+    In a raw string literal, it would look like an ordinary space.
+
 - the string is an argument to `regexp.Compile` or `regexp.MustCompile`
 
     The use of raw string literals for these methods is already reported by

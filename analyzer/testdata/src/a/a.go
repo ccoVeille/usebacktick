@@ -10,6 +10,8 @@ func target() {
 
 	_ = "foo\"bar" // want `use raw string literal`
 	_ = "foo\\bar" // want `use raw string literal`
+	_ = "\\u0022" // want `use raw string literal`
+	_ = "\\302" // want `use raw string literal`
 
 	_ = strings.Contains(
 		"ab",
@@ -41,9 +43,13 @@ func notReadable() {
 	// even if tab can be represented in a raw string literal, it's not readable, so we don't want to suggest it
 	_ = "foo\tbar"
 
-	// Unicode and hex escape sequences are preserved
+	// Unicode, hex, and octal escape sequences are preserved
 	// if someone wants to use them, we don't want to suggest to use backticks
 	_ = "foo\u1F601bar"
 	_ = "foo\x41bar"
 	_ = "foo\u1F601bar"
+	_ = "foo\101bar"
+	_ = "\302\240"
+	_ = "\\u0022\u00a0"
+	_ = "\\\u00a0"
 }
