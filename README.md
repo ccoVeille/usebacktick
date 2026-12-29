@@ -1,6 +1,6 @@
 # usebacktick
 
-`usebacktick` is a Go analyzer that finds double-quoted string literals that can be simplified with raw string literals (backticks).
+`usebacktick` is a Go analyzer that finds double-quoted string literals that can be simplified with raw string literals (backticks), and raw string literals that can be simplified with double-quoted string literals.
 
 It reports a diagnostic with an automatic suggested fix.
 
@@ -17,6 +17,7 @@ message := "foo\"bar"
 if strings.Contains(message, "\\n") {
     // whatever
 }
+x := `foo`
 ```
 
 becomes:
@@ -26,9 +27,12 @@ message := `foo"bar`
 if strings.Contains(message, `\n`) {
     // whatever
 }
+x := "foo"
 ```
 
 ## What it checks
+
+### Raw string literals (backticks)
 
 The analyzer suggests backticks when all of the following are true:
 
@@ -104,6 +108,30 @@ It does not suggest conversions when:
     message = "`"
     ```
 
+### Double-quoted string literals (`-enforce-quote`)
+
+When `-enforce-quote` is enabled (the default), the analyzer suggests double quotes when all of the following are true:
+
+- the literal is a raw string literal (backticks); and
+- converting its value to a double-quoted string literal requires no escaping.
+
+It does not suggest conversions when:
+
+- the string contains a double quote (`"`) or backslash (`\`);
+- the string spans multiple lines (contains a newline) or contains a carriage return, tab, or non-printable character; or
+- the string is an argument to `regexp.Compile` or `regexp.MustCompile`.
+
+For example:
+
+```go
+_ = `foo"bar`  // kept as backticks because it contains "
+_ = `foo\bar`  // kept as backticks because it contains \
+_ = `foo
+bar`           // kept as backticks because it is multiline
+```
+
+To disable this check, pass `-enforce-quote=false`.
+
 ## Installation
 
 ```console
@@ -127,10 +155,16 @@ Run the analyzer directly against packages:
 usebacktick ./...
 ```
 
-Use `-fix` to fix all issues.
+Use `-fix` to fix all issues:
 
 ```console
 usebacktick -fix ./...
+```
+
+Disable enforcing double quotes on raw string literals that don't need backticks:
+
+```console
+usebacktick -enforce-quote=false ./...
 ```
 
 ### go vet

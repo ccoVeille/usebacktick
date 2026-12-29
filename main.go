@@ -8,6 +8,5 @@ import (
 )
 
 func main() {
-	var settings any // TODO: add support for settings
-	singlechecker.Main(analyzer.New(settings))
+	singlechecker.Main(analyzer.New())
 }

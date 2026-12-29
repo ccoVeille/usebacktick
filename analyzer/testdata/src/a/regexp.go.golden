@@ -11,6 +11,8 @@ import (
 func regexpStaticCheckS1007() {
 	_, _ = regexp.Compile("foo\\d+bar")
 	_ = regexp.MustCompile("foo\\d+bar")
+	_, _ = regexp.Compile(`foo`)
+	_ = regexp.MustCompile(`foo`)
 }
 
 // What is not reported by staticcheck S1007
