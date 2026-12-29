@@ -1,4 +1,4 @@
-package a
+package enforcequote
 
 func target() {
 	// raw string literals that could be simplified to double-quoted string literals
