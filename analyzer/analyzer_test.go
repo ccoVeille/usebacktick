@@ -64,6 +64,17 @@ func TestUseBackticks(t *testing.T) {
 			wantOK:   false,
 		},
 		{
+			name:     "octal no-break space preserved",
+			litValue: `"\302\240"`,
+			wantOK:   false,
+		},
+		{
+			name:     "escaped backslash before unicode-like text",
+			litValue: `"\\u0022"`,
+			want:     "`\\u0022`",
+			wantOK:   true,
+		},
+		{
 			name:     "newline not backquotable",
 			litValue: `"foo\nbar\"baz"`,
 			wantOK:   false,

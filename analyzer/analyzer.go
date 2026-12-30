@@ -134,18 +134,16 @@ func checkIfBackticksAreSuitable(litValue string) (string, bool) {
 		return "", false
 	}
 
-	for _, r := range []string{`\u`, `\U`, `\x`} {
-		if strings.Contains(litValue, r) && !strings.Contains(unquoted, r) {
-			// if someone used an escape sequence like \u, \U, or \x in the original string literal
-			// and we no longer have it in the unquoted string
-			// we can assume the user wanted to use the escape sequence and we should not suggest a change to backticks
-			//
-			// some examples where we can assume the user wanted to use the escape sequence:
-			// emoji: "\u1F601" for 😁
-			// unicode version of char: "\u0041" for letter a
-			// hexadecimal version of char: "\x41" for letter a
-			return "", false
-		}
+	// Only \\ and \" are worth removing. Any other escape sequence still present here
+	// (\u, \U, \x, or octal) was likely written on purpose, so we should not suggest a change to backticks.
+	//
+	// some examples where we can assume the user wanted to use the escape sequence:
+	// emoji: "\U0001F601" for 😁
+	// unicode version of char: "\u0041" for letter A
+	// hexadecimal version of char: "\x41" for letter A
+	// octal version of a no-break space: "\302\240"
+	if !hasOnlySafeEscapes(litValue) {
+		return "", false
 	}
 
 	return "`" + unquoted + "`", true
@@ -196,4 +194,20 @@ func reportDiagnostic(pass *analysis.Pass, lit *ast.BasicLit, message, fixMessag
 			},
 		},
 	})
+}
+
+// hasOnlySafeEscapes reports whether every escape sequence in s is \\ or \".
+func hasOnlySafeEscapes(s string) bool {
+	for {
+		_, after, found := strings.Cut(s, `\`)
+		if !found {
+			return true
+		}
+
+		if after == "" || (after[0] != '\\' && after[0] != '"') {
+			return false
+		}
+
+		s = after[1:]
+	}
 }
