@@ -47,4 +47,3 @@ func notReadable() {
 	_ = "foo\x41bar"
 	_ = "foo\u1F601bar"
 }
-

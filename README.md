@@ -108,9 +108,9 @@ It does not suggest conversions when:
     message = "`"
     ```
 
-### Double-quoted string literals (`-enforce-quote`)
+### Double-quoted string literals (`-only-when-needed`)
 
-When `-enforce-quote` is enabled (the default), the analyzer suggests double quotes when all of the following are true:
+When `-only-when-needed` is enabled (the default is disabled), the analyzer suggests double quotes when all of the following are true:
 
 - the literal is a raw string literal (backticks); and
 - converting its value to a double-quoted string literal requires no escaping.
@@ -130,7 +130,7 @@ _ = `foo
 bar`           // kept as backticks because it is multiline
 ```
 
-To disable this check, pass `-enforce-quote=false`.
+To enable this check, pass `-only-when-needed=true`.
 
 ## Installation
 
@@ -161,10 +161,10 @@ Use `-fix` to fix all issues:
 usebacktick -fix ./...
 ```
 
-Disable enforcing double quotes on raw string literals that don't need backticks:
+Enable using double quotes on raw string literals that don't need backticks:
 
 ```console
-usebacktick -enforce-quote=false ./...
+usebacktick -only-when-needed ./...
 ```
 
 ### go vet

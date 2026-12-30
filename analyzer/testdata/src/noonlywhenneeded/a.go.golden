@@ -1,7 +1,7 @@
-package noenforcequote
+package noonlywhenneeded
 
 func target() {
-	_ = "foo\"bar" // want `use raw string literal`
+	_ = `foo"bar` // want `use raw string literal`
 }
 
 func stable() {

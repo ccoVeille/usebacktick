@@ -1,10 +1,10 @@
-package enforcequote
+package onlywhenneeded
 
 func target() {
 	// raw string literals that could be simplified to double-quoted string literals
-	_ = `foo`     // want `use quoted string literal`
-	_ = `foo bar` // want `use quoted string literal`
-	_ = ``        // want `use quoted string literal`
+	_ = "foo"     // want `use quoted string literal`
+	_ = "foo bar" // want `use quoted string literal`
+	_ = ""        // want `use quoted string literal`
 }
 
 func stable() {

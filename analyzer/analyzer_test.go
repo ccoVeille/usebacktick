@@ -220,13 +220,13 @@ func TestAnalyzer(t *testing.T) {
 		"generic cases": {
 			pattern: "a",
 		},
-		"enforce quote enabled": {
-			pattern: "enforcequote",
-			options: map[string]string{EnforceQuoteSetting: "true"},
+		"only-when-needed enabled": {
+			pattern: "onlywhenneeded",
+			options: map[string]string{OnlyWhenNeededSetting: "true"},
 		},
-		"enforce quote disabled": {
-			pattern: "noenforcequote",
-			options: map[string]string{EnforceQuoteSetting: "false"},
+		"only-when-needed disabled": {
+			pattern: "noonlywhenneeded",
+			options: map[string]string{OnlyWhenNeededSetting: "false"},
 		},
 	}
 

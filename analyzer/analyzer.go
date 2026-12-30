@@ -14,15 +14,14 @@ import (
 	"github.com/ccoveille/usebacktick/internal/astutil"
 )
 
-// EnforceQuoteSetting is the flag name for reporting raw string literals that can use double quotes.
-const EnforceQuoteSetting = "enforce-quote"
+// OnlyWhenNeededSetting is the flag name for reporting raw string literals that can use double quotes.
+const OnlyWhenNeededSetting = "only-when-needed"
 
 // New defines the linter configuration for the go/analysis framework.
 func New() *analysis.Analyzer {
 	l := &linter{}
 
 	a := &analysis.Analyzer{
-		// TODO: consider renaming the linter because of the new functionality
 		Name: "usebacktick",
 		URL:  "https://github.com/ccoVeille/usebacktick",
 		Doc:  "reports string literals that can be simplified with raw string literals (backticks) or quoted string literals.",
@@ -30,14 +29,14 @@ func New() *analysis.Analyzer {
 		Run: l.run,
 	}
 
-	a.Flags.BoolVar(&l.enforceQuote, EnforceQuoteSetting, true,
-		"Checks that basic literals are using the appropriate quotes.")
+	a.Flags.BoolVar(&l.onlyWhenNeeded, OnlyWhenNeededSetting, false,
+		"Checks that basic literals are using quotes when no escaping is needed.")
 
 	return a
 }
 
 type linter struct {
-	enforceQuote bool
+	onlyWhenNeeded bool
 }
 
 func (l *linter) run(pass *analysis.Pass) (any, error) {
@@ -79,7 +78,7 @@ func (l *linter) checkStringLiteral(pass *analysis.Pass, lit *ast.BasicLit) {
 
 		reportDiagnostic(pass, lit, "use raw string literal", "replace with raw string literal", newLitValue)
 	case '`':
-		if !l.enforceQuote {
+		if !l.onlyWhenNeeded {
 			return
 		}
 
@@ -92,26 +91,6 @@ func (l *linter) checkStringLiteral(pass *analysis.Pass, lit *ast.BasicLit) {
 	default:
 		// Ignore any non-standard string literal prefix.
 	}
-}
-
-func reportDiagnostic(pass *analysis.Pass, lit *ast.BasicLit, message, fixMessage, newText string) {
-	pass.Report(analysis.Diagnostic{
-		Pos:     lit.Pos(),
-		Message: message,
-		URL:     "https://github.com/ccoVeille/usebacktick",
-		SuggestedFixes: []analysis.SuggestedFix{
-			{
-				Message: fixMessage,
-				TextEdits: []analysis.TextEdit{
-					{
-						Pos:     lit.Pos(),
-						End:     lit.End(),
-						NewText: []byte(newText),
-					},
-				},
-			},
-		},
-	})
 }
 
 func basicStringLiteralValue(n ast.Node) (*ast.BasicLit, bool) {
@@ -197,4 +176,24 @@ func checkIfQuotesAreSuitable(litValue string) (string, bool) {
 	}
 
 	return quoted, true
+}
+
+func reportDiagnostic(pass *analysis.Pass, lit *ast.BasicLit, message, fixMessage, newText string) {
+	pass.Report(analysis.Diagnostic{
+		Pos:     lit.Pos(),
+		Message: message,
+		URL:     "https://github.com/ccoVeille/usebacktick",
+		SuggestedFixes: []analysis.SuggestedFix{
+			{
+				Message: fixMessage,
+				TextEdits: []analysis.TextEdit{
+					{
+						Pos:     lit.Pos(),
+						End:     lit.End(),
+						NewText: []byte(newText),
+					},
+				},
+			},
+		},
+	})
 }
