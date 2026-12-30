@@ -18,7 +18,7 @@ import (
 const OnlyWhenNeededSetting = "only-when-needed"
 
 // New defines the linter configuration for the go/analysis framework.
-func New() *analysis.Analyzer {
+func New(_ any) *analysis.Analyzer {
 	l := &linter{}
 
 	a := &analysis.Analyzer{

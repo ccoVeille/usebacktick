@@ -234,7 +234,7 @@ func TestAnalyzer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			a := New()
+			a := New(nil)
 			for k, v := range tc.options {
 				err := a.Flags.Set(k, v)
 				if err != nil {
