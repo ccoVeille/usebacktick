@@ -119,10 +119,25 @@ func useBackticks(litValue string) (string, bool) {
 	// unicode version of char: "\u0041" for letter A
 	// hexadecimal version of char: "\x41" for letter A
 	// octal version of a no-break space: "\302\240"
-	remaining := strings.NewReplacer(`\\`, "", `\"`, "").Replace(litValue)
-	if strings.Contains(remaining, `\`) {
+	if !hasOnlySafeEscapes(litValue) {
 		return "", false
 	}
 
 	return "`" + unquoted + "`", true
+}
+
+// hasOnlySafeEscapes reports whether every escape sequence in s is \\ or \".
+func hasOnlySafeEscapes(s string) bool {
+	for {
+		_, after, found := strings.Cut(s, `\`)
+		if !found {
+			return true
+		}
+
+		if after == "" || (after[0] != '\\' && after[0] != '"') {
+			return false
+		}
+
+		s = after[1:]
+	}
 }
