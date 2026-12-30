@@ -12,6 +12,10 @@ func stable() {
 	_ = `foo"bar`
 	_ = `foo\bar`
 	_ = `\n`
+	_ = `foo\tbar`
+	_ = `foo\rbar`
+	_ = `foo\nbar`
+	// TODO: think more cases
 
 	// multiline raw string literal should stay raw
 	_ = `foo
