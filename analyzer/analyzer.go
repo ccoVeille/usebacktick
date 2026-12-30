@@ -1,5 +1,6 @@
 // Package analyzer implements a static analysis tool that suggests using raw string literals (backticks)
-// instead of quoted string literals when it improves readability and does not change the meaning of the string.
+// instead of quoted string literals when it improves readability and does not change the meaning of the string,
+// and quoted string literals when raw string literals are unnecessary.
 package analyzer
 
 import (
@@ -13,63 +14,86 @@ import (
 	"github.com/ccoveille/usebacktick/internal/astutil"
 )
 
-// New defines the linter configuration for the go/analysis framework.
-func New(settings any) *analysis.Analyzer {
-	_ = settings // currently unused, but we keep it for future extensibility
+// OnlyWhenNeededSetting is the flag name for reporting raw string literals that can use double quotes.
+const OnlyWhenNeededSetting = "only-when-needed"
 
-	return &analysis.Analyzer{
+// New defines the linter configuration for the go/analysis framework.
+func New(_ any) *analysis.Analyzer {
+	l := &linter{}
+
+	a := &analysis.Analyzer{
 		Name: "usebacktick",
 		URL:  "https://github.com/ccoVeille/usebacktick",
-		Doc:  "reports string literals that can be simplified with raw string literals (backticks).",
+		Doc:  "reports string literals that can be simplified with raw string literals (backticks) or quoted string literals.",
 
-		Run: func(pass *analysis.Pass) (any, error) {
-			for _, file := range pass.Files {
-				regexpPackage := astutil.FindImport(file, "regexp")
-				ast.Inspect(file, func(n ast.Node) bool {
-					if regexpPackage.IsCallTo(n, "Compile", "MustCompile") {
-						// these are already reported by staticcheck S1007
-						return false
-					}
+		Run: l.run,
+	}
 
-					lit, skip := quotedStringLiteralValue(n)
-					if skip {
-						return true
-					}
+	a.Flags.BoolVar(&l.onlyWhenNeeded, OnlyWhenNeededSetting, false,
+		"Checks that basic literals are using quotes when no escaping is needed.")
 
-					newLitValue, replaced := useBackticks(lit.Value)
-					if !replaced {
-						return true
-					}
+	return a
+}
 
-					pass.Report(analysis.Diagnostic{
-						Pos:     lit.Pos(),
-						Message: "use raw string literal",
-						URL:     "https://github.com/ccoVeille/usebacktick",
-						SuggestedFixes: []analysis.SuggestedFix{
-							{
-								Message: "replace with raw string literal",
-								TextEdits: []analysis.TextEdit{
-									{
-										Pos:     lit.Pos(),
-										End:     lit.End(),
-										NewText: []byte(newLitValue),
-									},
-								},
-							},
-						},
-					})
+type linter struct {
+	onlyWhenNeeded bool
+}
 
-					return true
-				})
+func (l *linter) run(pass *analysis.Pass) (any, error) {
+	for _, file := range pass.Files {
+		regexpPackage := astutil.FindImport(file, "regexp")
+
+		ast.Inspect(file, func(n ast.Node) bool {
+			if regexpPackage.IsCallTo(n, "Compile", "MustCompile") {
+				// these are already reported by staticcheck S1007
+				return false
 			}
 
-			//nolint:nilnil // We don't need other analyzer to consume results from this analyzer
-			return nil, nil
-		},
+			lit, skip := basicStringLiteralValue(n)
+			if skip {
+				return true
+			}
+
+			l.checkStringLiteral(pass, lit)
+
+			return true
+		})
+	}
+
+	//nolint:nilnil // We don't need other analyzer to consume results from this analyzer
+	return nil, nil
+}
+
+func (l *linter) checkStringLiteral(pass *analysis.Pass, lit *ast.BasicLit) {
+	if len(lit.Value) == 0 {
+		return
+	}
+
+	switch lit.Value[0] {
+	case '"':
+		newLitValue, ok := checkIfBackticksAreSuitable(lit.Value)
+		if !ok {
+			return
+		}
+
+		reportDiagnostic(pass, lit, "use raw string literal", "replace with raw string literal", newLitValue)
+	case '`':
+		if !l.onlyWhenNeeded {
+			return
+		}
+
+		newLitValue, ok := checkIfQuotesAreSuitable(lit.Value)
+		if !ok {
+			return
+		}
+
+		reportDiagnostic(pass, lit, "use quoted string literal", "replace with quoted string literal", newLitValue)
+	default:
+		// Ignore any non-standard string literal prefix.
 	}
 }
 
-func quotedStringLiteralValue(n ast.Node) (*ast.BasicLit, bool) {
+func basicStringLiteralValue(n ast.Node) (*ast.BasicLit, bool) {
 	lit, ok := n.(*ast.BasicLit)
 	if !ok {
 		return nil, true
@@ -79,17 +103,16 @@ func quotedStringLiteralValue(n ast.Node) (*ast.BasicLit, bool) {
 		return nil, true
 	}
 
-	if strings.HasPrefix(lit.Value, "`") {
-		// the string literal is already a raw string literal
-		return nil, true
-	}
-
 	return lit, false
 }
 
-// useBackticks checks if a raw string literal (backticks) can and should be suggested for litValue.
+// checkIfBackticksAreSuitable checks if a raw string literal (backticks) can and should be suggested for litValue.
 // Returns the new string literal and true if backticks are suitable.
-func useBackticks(litValue string) (string, bool) {
+func checkIfBackticksAreSuitable(litValue string) (string, bool) {
+	if !strings.HasPrefix(litValue, `"`) {
+		return "", false
+	}
+
 	unquoted, err := strconv.Unquote(litValue)
 	if err != nil {
 		return "", false
@@ -124,6 +147,53 @@ func useBackticks(litValue string) (string, bool) {
 	}
 
 	return "`" + unquoted + "`", true
+}
+
+// checkIfQuotesAreSuitable checks if a quoted string literal (quotes) can and should be suggested for litValue.
+// Returns the new string literal and true if quotes are suitable.
+func checkIfQuotesAreSuitable(litValue string) (string, bool) {
+	if !strings.HasPrefix(litValue, "`") {
+		return "", false
+	}
+
+	unquoted, err := strconv.Unquote(litValue)
+	if err != nil {
+		return "", false
+	}
+
+	if strings.Contains(litValue, "\r") {
+		// Carriage returns are discarded in raw string literals.
+		return "", false
+	}
+
+	quoted := strconv.Quote(unquoted)
+	if quoted != `"`+unquoted+`"` {
+		// If quoting requires escaping (e.g., `"`, `\`, `\n`, `\t`, or non-printable runes),
+		// keep the raw string literal.
+		return "", false
+	}
+
+	return quoted, true
+}
+
+func reportDiagnostic(pass *analysis.Pass, lit *ast.BasicLit, message, fixMessage, newText string) {
+	pass.Report(analysis.Diagnostic{
+		Pos:     lit.Pos(),
+		Message: message,
+		URL:     "https://github.com/ccoVeille/usebacktick",
+		SuggestedFixes: []analysis.SuggestedFix{
+			{
+				Message: fixMessage,
+				TextEdits: []analysis.TextEdit{
+					{
+						Pos:     lit.Pos(),
+						End:     lit.End(),
+						NewText: []byte(newText),
+					},
+				},
+			},
+		},
+	})
 }
 
 // hasOnlySafeEscapes reports whether every escape sequence in s is \\ or \".

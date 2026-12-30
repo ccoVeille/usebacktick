@@ -53,4 +53,3 @@ func notReadable() {
 	_ = "\\u0022\u00a0"
 	_ = "\\\u00a0"
 }
-
